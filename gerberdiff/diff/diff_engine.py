@@ -171,7 +171,7 @@ def compute_full_diff(
     """
     # Lazy imports: keep parse/ and diff/layer_matcher out of the module-load
     # critical path for callers that only use compute_diff.
-    from gerberdiff.diff.layer_matcher import EXCELLON_SUFFIXES, match_layers
+    from gerberdiff.diff.layer_matcher import EXCELLON_SUFFIXES, match_layers, select_layers
     from gerberdiff.parse.excellon_parser import parse_excellon
     from gerberdiff.parse.gerber_state import parse_gerber
 
@@ -190,7 +190,7 @@ def compute_full_diff(
 
     pairs = match_layers(before_dir, after_dir)
     if layers is not None:
-        pairs = [p for p in pairs if p.name in layers]
+        pairs = select_layers(pairs, layers)
 
     layer_results: list[LayerDiffResult] = []
 

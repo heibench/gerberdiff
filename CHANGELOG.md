@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`geomdiff` sees a macro whose shape changed but whose name did not** ([#38]).
+  It compared macro apertures by name and parameters, so a new body compared as
+  identical.
+- **Files that share a stem are all compared** ([#39]). With `board.gtl`,
+  `board.gbl` and `board.gts` in one directory, only one of them was compared and
+  the rest were dropped without a message. Such layers are now named with their
+  extension, for example `board.gtl`. `--layer board` selects all of them.
 - **Drill slots keep their start point, and an omitted axis keeps its last
   value** ([#37]). A `G85` slot was reduced to a round hole at its end point, so
   moving its start, or replacing the slot with that hole, compared as identical.
@@ -23,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 [#30]: https://github.com/heibench/gerberdiff/issues/30
 [#37]: https://github.com/heibench/gerberdiff/issues/37
+[#38]: https://github.com/heibench/gerberdiff/issues/38
+[#39]: https://github.com/heibench/gerberdiff/issues/39
 
 ## [0.30.0] - 2026-09-06
 
