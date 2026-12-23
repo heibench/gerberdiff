@@ -22,7 +22,7 @@ Two engines over the same parsed IR, and they are not interchangeable:
   attributes each change as `added` / `removed` / `moved` / `resized`, down to
   micrometre displacements. Resolution-independent and Cairo-free.
 
-**Version 0.30.0. Four verbs: `parse`, `render`, `diff`, `geomdiff`.**
+**Version 0.31.0. Four verbs: `parse`, `render`, `diff`, `geomdiff`.**
 `parse` reports diagnostics for one file; `render` writes a PNG of one file;
 `diff` and `geomdiff` compare two directories. Only `geomdiff` can return the
 third outcome -- see the exit-code section, where that asymmetry is spelled out
