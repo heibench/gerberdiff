@@ -7,7 +7,7 @@ XORs pixels for visual overlays; the geometry engine
 changes on the vector geometry and is Cairo-free.
 """
 
-__version__ = "0.30.0"
+__version__ = "0.31.0"
 
 from typing import TYPE_CHECKING, Any
 

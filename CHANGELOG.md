@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-22
+
 ### Fixed
 
 - **`geomdiff` sees a macro whose shape changed but whose name did not** ([#38]).
@@ -743,7 +745,8 @@ merge_tolerance) -> SingleLayerDiff`.
 
 [#17]: https://github.com/heibench/gerberdiff/issues/17
 [A3]: https://heibench.com/adjudications.html
-[Unreleased]: https://github.com/heibench/gerberdiff/compare/v0.30.0...HEAD
+[Unreleased]: https://github.com/heibench/gerberdiff/compare/v0.31.0...HEAD
+[0.31.0]: https://github.com/heibench/gerberdiff/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/heibench/gerberdiff/compare/v0.29.1...v0.30.0
 [0.29.1]: https://github.com/heibench/gerberdiff/compare/v0.29.0...v0.29.1
 [0.29.0]: https://github.com/heibench/gerberdiff/compare/9ffd4c8f...v0.29.0

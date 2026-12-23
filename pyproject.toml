@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "gerberdiff"
-version = "0.30.0"
+version = "0.31.0"
 description = "Diff tool for Gerber/Excellon PCB files: visual raster overlays and attributed vector-geometry change analysis"
 readme = "README.md"
 requires-python = ">=3.11"
