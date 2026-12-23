@@ -127,36 +127,42 @@ def _parse_coord_line(
     bbox: BoundingBox,
     diagnostics: list[Diagnostic],
     lineno: int,
-) -> int:
-    """Parse a coordinate line and append a flash DrawOp.
+    position: tuple[float, float],
+) -> tuple[int, tuple[float, float]]:
+    """Parse a coordinate line and append a flash (hit) or stroke (G85 slot) DrawOp.
 
-    Returns the (possibly updated) current tool number.
+    Coordinates are modal: an omitted axis keeps its value from *position*, the
+    previous point in inches. Returns the (possibly updated) current tool number
+    and the new position.
     """
     # Some generators include T<n> on the same line as XY
     tool_m = re.search(r"T(\d+)", line, re.IGNORECASE)
     if tool_m and not line.strip().upper().startswith("T"):
         current_tool = int(tool_m.group(1))
 
-    x_val: float | None = None
-    y_val: float | None = None
-    for letter_match in re.finditer(r"([XY])([+-]?\d+(?:\.\d+)?)", line, re.IGNORECASE):
-        letter = letter_match.group(1).upper()
-        val, truncated = _apply_format(letter_match.group(2), format_spec)
-        if truncated:
-            diagnostics.append(
-                Diagnostic(
-                    DiagnosticSeverity.Warning,
-                    f"Coordinate field has more digits than format allows; truncated (line {lineno})",
-                    lineno,
+    # A slot is X..Y..G85X..Y..: the tool cuts from the first point to the second.
+    points: list[tuple[float, float]] = []
+    for part in re.split("G85", line, maxsplit=1, flags=re.IGNORECASE):
+        x_in, y_in = position
+        for letter_match in re.finditer(r"([XY])([+-]?\d+(?:\.\d+)?)", part, re.IGNORECASE):
+            val, truncated = _apply_format(letter_match.group(2), format_spec)
+            if truncated:
+                diagnostics.append(
+                    Diagnostic(
+                        DiagnosticSeverity.Warning,
+                        f"Coordinate field has more digits than format allows; truncated (line {lineno})",
+                        lineno,
+                    )
                 )
-            )
-        if letter == "X":
-            x_val = val
-        elif letter == "Y":
-            y_val = val
+            if letter_match.group(1).upper() == "X":
+                x_in = _to_inches(val, format_spec.unit)
+            else:
+                y_in = _to_inches(val, format_spec.unit)
+            position = (x_in, y_in)
+        points.append(position)
 
-    if x_val is None and y_val is None:
-        return current_tool
+    if not re.search(r"[XY][+-]?\d", line, re.IGNORECASE):
+        return current_tool, position
     if current_tool == 0:
         diagnostics.append(
             Diagnostic(
@@ -165,19 +171,17 @@ def _parse_coord_line(
                 lineno,
             )
         )
-        return current_tool
+        return current_tool, position
 
-    x_in = _to_inches(x_val if x_val is not None else 0.0, format_spec.unit)
-    y_in = _to_inches(y_val if y_val is not None else 0.0, format_spec.unit)
-
+    start, stop = points[0], points[-1]
     nets.append(
         DrawOp(
-            start_x=x_in,
-            start_y=y_in,
-            stop_x=x_in,
-            stop_y=y_in,
+            start_x=start[0],
+            start_y=start[1],
+            stop_x=stop[0],
+            stop_y=stop[1],
             aperture_index=current_tool,
-            aperture_state=ApertureState.Flash,
+            aperture_state=ApertureState.On if len(points) > 1 else ApertureState.Flash,
             interpolation=InterpolationMode.Linear,
             layer_index=0,
             net_state_index=0,
@@ -186,16 +190,18 @@ def _parse_coord_line(
 
     ap = apertures.get(current_tool)
     r = ap.diameter / 2.0 if ap is not None else 0.0
-    bbox.expand(x_in, y_in, r)
+    for x_in, y_in in points:
+        bbox.expand(x_in, y_in, r)
 
-    return current_tool
+    return current_tool, position
 
 
 def parse_excellon(content: str, source_path: Path | None = None) -> ParsedImage:
     """Parse an Excellon drill file into a ParsedImage.
 
     Tool definitions become ``CircleAperture`` entries in ``image.apertures``.
-    Drill hits become ``DrawOp(aperture_state=Flash)`` entries.
+    Drill hits become ``DrawOp(aperture_state=Flash)`` entries, and G85 slots
+    become ``DrawOp(aperture_state=On)`` strokes from one end to the other.
     All coordinates are normalised to inches.
 
     Both decimal-format (KiCad modern) and integer-format (Altium, older KiCad,
@@ -220,6 +226,7 @@ def parse_excellon(content: str, source_path: Path | None = None) -> ParsedImage
     bbox = BoundingBox()
     diagnostics: list[Diagnostic] = []
     current_tool: int = 0
+    position: tuple[float, float] = (0.0, 0.0)
     layer = LayerState()
     net_state = CoordState()
 
@@ -311,8 +318,16 @@ def parse_excellon(content: str, source_path: Path | None = None) -> ParsedImage
 
         # Coordinate line
         if re.search(r"[XY]", line, re.IGNORECASE):
-            current_tool = _parse_coord_line(
-                line, format_spec, current_tool, apertures, nets, bbox, diagnostics, lineno
+            current_tool, position = _parse_coord_line(
+                line,
+                format_spec,
+                current_tool,
+                apertures,
+                nets,
+                bbox,
+                diagnostics,
+                lineno,
+                position,
             )
             continue
 

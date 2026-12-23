@@ -238,3 +238,59 @@ def test_excellon_integer_format_inch_tz_fixture() -> None:
     op = _op(img.draw_ops)
     assert abs(op.stop_x - 1.0) < 1e-6
     assert abs(op.stop_y - 2.0) < 1e-6
+
+
+# ---------------------------------------------------------------------------
+# Routed slots (G85) and modal coordinates
+# ---------------------------------------------------------------------------
+
+
+def _drill(*body: str) -> str:
+    return "\n".join(["M48", "METRIC,TZ", "T1C1.0", "T2C2.0", "%", "T1", *body, "M30", ""])
+
+
+def _points_mm(content: str) -> list[tuple[str, float, float, float, float]]:
+    """(state, start_x, start_y, stop_x, stop_y) in mm for each op."""
+    img = parse_excellon(content)
+
+    def mm(value: float) -> float:
+        return round(value * 25.4, 6)
+
+    ops = [_op(img.draw_ops, i) for i in range(len(img.draw_ops))]
+    return [
+        (op.aperture_state.value, mm(op.start_x), mm(op.start_y), mm(op.stop_x), mm(op.stop_y))
+        for op in ops
+    ]
+
+
+_ON = ApertureState.On.value
+_FLASH = ApertureState.Flash.value
+
+
+def test_g85_slot_keeps_both_ends() -> None:
+    assert _points_mm(_drill("X1.0Y2.0G85X4.0Y3.0")) == [(_ON, 1.0, 2.0, 4.0, 3.0)]
+
+
+def test_g85_slot_bbox_covers_both_ends() -> None:
+    bb = parse_excellon(_drill("X1.0Y2.0G85X4.0Y3.0")).bounding_box
+    corners = [round(v * 25.4, 6) for v in (bb.min_x, bb.min_y, bb.max_x, bb.max_y)]
+    assert corners == [0.5, 1.5, 4.5, 3.5]
+
+
+def test_g85_slot_end_omitting_an_axis_takes_it_from_the_start() -> None:
+    assert _points_mm(_drill("X1.0Y2.0G85X4.0")) == [(_ON, 1.0, 2.0, 4.0, 2.0)]
+
+
+def test_omitted_axis_keeps_the_previous_value() -> None:
+    assert _points_mm(_drill("X10.0Y20.0", "Y30.0", "X5.0")) == [
+        (_FLASH, 10.0, 20.0, 10.0, 20.0),
+        (_FLASH, 10.0, 30.0, 10.0, 30.0),
+        (_FLASH, 5.0, 30.0, 5.0, 30.0),
+    ]
+
+
+def test_omitted_axis_survives_a_tool_change_and_follows_a_slot() -> None:
+    assert _points_mm(_drill("X1.0Y2.0G85X4.0Y3.0", "T2", "X7.0")) == [
+        (_ON, 1.0, 2.0, 4.0, 3.0),
+        (_FLASH, 7.0, 3.0, 7.0, 3.0),
+    ]

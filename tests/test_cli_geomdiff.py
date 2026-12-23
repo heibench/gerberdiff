@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 from click.testing import CliRunner, Result
 
 from gerberdiff.cli import cli
@@ -209,3 +210,41 @@ def test_geomdiff_undefined_aperture_fails_the_gate(tmp_path: Path) -> None:
     assert result.exit_code == 4, result.output
     assert "undefined aperture D11" in result.output
     assert "0 changes" not in result.output
+
+
+# ---------------------------------------------------------------------------
+# Drill files: slots and omitted axes (#37)
+# ---------------------------------------------------------------------------
+
+_DRILL_HEAD = "M48\nMETRIC,TZ\nT1C1.0\n%\nT1\n"
+
+
+@pytest.mark.parametrize("command", ["geomdiff", "diff"])
+@pytest.mark.parametrize(
+    ("before", "after", "expected"),
+    [
+        ("X1.0Y2.0G85X4.0Y2.0", "X2.0Y2.0G85X4.0Y2.0", 1),  # slot start moved
+        ("X1.0Y2.0G85X4.0Y2.0", "X1.0Y2.0G85X5.0Y2.0", 1),  # slot end moved
+        ("X1.0Y2.0G85X4.0Y2.0", "X4.0Y2.0", 1),  # slot became a round hole
+        ("X1.0Y1.0\nY3.0", "X0.0Y3.0\nX1.0Y1.0", 1),  # omitted X is not zero
+        ("X1.0Y1.0\nY3.0", "X1.0Y1.0\nX1.0Y3.0", 0),  # same holes, written in full
+    ],
+)
+def test_drill_changes_reach_the_exit_code(
+    tmp_path: Path, command: str, before: str, after: str, expected: int
+) -> None:
+    for side, body in (("a", before), ("b", after)):
+        (tmp_path / side).mkdir()
+        (tmp_path / side / "board-PTH.drl").write_text(f"{_DRILL_HEAD}{body}\nM30\n")
+    result = _run(command, str(tmp_path / "a"), str(tmp_path / "b"), "--fail-on-diff")
+    assert result.exit_code == expected, result.output
+
+
+def test_slot_with_undefined_tool_is_indeterminate(tmp_path: Path) -> None:
+    for side, x in (("a", "4.0"), ("b", "5.0")):
+        (tmp_path / side).mkdir()
+        body = f"{_DRILL_HEAD}T9\nX1.0Y2.0G85X{x}Y2.0\nM30\n"
+        (tmp_path / side / "board-PTH.drl").write_text(body)
+    result = _run("geomdiff", str(tmp_path / "a"), str(tmp_path / "b"))
+    assert result.exit_code == 2, result.output
+    assert "macro" not in result.output

@@ -367,7 +367,11 @@ def _emit_stroke(
     tiles: list[_Offset],
     polarity: Polarity,
 ) -> None:
-    if ap is None or isinstance(ap, (BlockAperture, MacroAperture)):
+    if ap is None:
+        # Reached by a drill slot cut with an undefined tool.
+        result.cannot_represent("aperture_without_extents")
+        return
+    if isinstance(ap, (BlockAperture, MacroAperture)):
         # The geometry engine does not model these; the raster engine draws a hairline.
         # Recorded, because "not modelled" is not "not there": a trace stroked with a
         # macro aperture used to vanish here and geomdiff reported 0 changes at exit 0.

@@ -62,7 +62,7 @@ Full documentation site: **<https://heibench.com/gerberdiff/>**
 
 ## Known limitations
 
-- **Excellon rout mode:** only drill hits are processed; routing paths produce a
+- **Excellon rout mode:** only drill hits and `G85` slots are processed; routing paths produce a
   `Warning` diagnostic but no geometry.
 - **Deprecated RS-274X commands (`%MI%`, `%OF%`, `%SF%`, `%AS%`):** ignored with an
   `Info` diagnostic.
