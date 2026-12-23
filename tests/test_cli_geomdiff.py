@@ -9,6 +9,7 @@ import pytest
 from click.testing import CliRunner, Result
 
 from gerberdiff.cli import cli
+from tests.cairo_support import CAIRO_SKIP_REASON, HAS_CAIRO
 
 _HEADER = "%FSLAX26Y26*%\n%MOIN*%\n"
 _FOOTER = "M02*\n"
@@ -219,7 +220,13 @@ def test_geomdiff_undefined_aperture_fails_the_gate(tmp_path: Path) -> None:
 _DRILL_HEAD = "M48\nMETRIC,TZ\nT1C1.0\n%\nT1\n"
 
 
-@pytest.mark.parametrize("command", ["geomdiff", "diff"])
+@pytest.mark.parametrize(
+    "command",
+    [
+        "geomdiff",
+        pytest.param("diff", marks=pytest.mark.skipif(not HAS_CAIRO, reason=CAIRO_SKIP_REASON)),
+    ],
+)
 @pytest.mark.parametrize(
     ("before", "after", "expected"),
     [
@@ -237,6 +244,8 @@ def test_drill_changes_reach_the_exit_code(
         (tmp_path / side).mkdir()
         (tmp_path / side / "board-PTH.drl").write_text(f"{_DRILL_HEAD}{body}\nM30\n")
     result = _run(command, str(tmp_path / "a"), str(tmp_path / "b"), "--fail-on-diff")
+    # An uncaught exception also exits 1, which must not pass for "different".
+    assert result.exception is None or isinstance(result.exception, SystemExit)
     assert result.exit_code == expected, result.output
 
 
