@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Drill slots keep their start point, and an omitted axis keeps its last
+  value** ([#37]). A `G85` slot was reduced to a round hole at its end point, so
+  moving its start, or replacing the slot with that hole, compared as identical.
+  Slots are now strokes from one end to the other. A drill line that leaves out
+  X or Y used to read the missing axis as 0; it now keeps the previous value.
 - **A usage error exits `64`, as the exit-code table has said since 0.30.0**
   ([#30]). click exits `2` on an unknown flag, an unknown verb, a missing
   argument or one that fails its type check, so a mistyped flag exited with
@@ -17,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `geomdiff`'s `2` included -- are unchanged.
 
 [#30]: https://github.com/heibench/gerberdiff/issues/30
+[#37]: https://github.com/heibench/gerberdiff/issues/37
 
 ## [0.30.0] - 2026-09-06
 
