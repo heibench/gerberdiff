@@ -142,7 +142,7 @@ boards and for a board carrying geometry the engine does not model. `outcome` is
 
 | Field              | Type                                    | Description                                                  |
 | ------------------ | --------------------------------------- | ------------------------------------------------------------- |
-| `name`             | `string`                                | Layer display name (common file stem).                       |
+| `name`             | `string`                                | Layer display name (as in the raster report).                 |
 | `status`           | `"matched"` \| `"added"` \| `"removed"` | Presence across the two revisions.                           |
 | `layer_type`       | `string`                                | Same vocabulary as schema v1.                                |
 | `unchanged_count`  | `integer`                               | Ops identical between revisions (exact + sub-tolerance).     |

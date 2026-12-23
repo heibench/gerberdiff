@@ -652,9 +652,9 @@ def _aperture_signature(ap: Aperture | None) -> tuple[str, str]:
                 f"polygon:{ap.outer_diameter!r}:{ap.num_vertices}:{ap.hole_diameter!r}",
             )
         case MacroAperture():
-            name = ap.macro_def.name if ap.macro_def is not None else "?"
             params = ",".join(repr(p) for p in ap.params)
-            sig = f"macro:{name}:{params}:{ap.unit_scale!r}"
+            # The body too: a macro can change shape and keep its name (#38).
+            sig = f"macro:{ap.macro_def!r}:{params}:{ap.unit_scale!r}"
             return sig, sig
         case _:
             return "none", "none"

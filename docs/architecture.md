@@ -175,7 +175,8 @@ shared viewport so both images are aligned before pixel comparison.
 The geometry engine's algorithm is documented separately in
 [geometry-diff.md](geometry-diff.md); it shares step 1 (layer matching).
 
-1. **Layer matching** (`layer_matcher.py`) -- pairs files from two directories by file stem.
+1. **Layer matching** (`layer_matcher.py`) -- pairs files from two directories by file stem,
+   or by stem and extension when files share a stem.
    Files present only in one directory are recorded as `status="added"` or `"removed"`.
    Results are sorted by a canonical layer order (F.Cu -> B.Cu -> inner Cu -> masks ->
    paste -> silk -> edge cuts -> drill -> unknown).

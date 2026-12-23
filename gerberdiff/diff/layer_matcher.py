@@ -3,7 +3,8 @@
 Algorithm
 ---------
 1. List all Gerber/Excellon files in *before_dir* and *after_dir*.
-2. Exact stem match -> status ``"matched"``.
+2. Exact stem match -> status ``"matched"``. When files in one directory share a
+   stem (``board.gtl``, ``board.gbl``), they are matched by stem and extension.
 3. Unmatched in *before_dir* only -> status ``"removed"``.
 4. Unmatched in *after_dir* only -> status ``"added"``.
 
@@ -30,6 +31,8 @@ Stem keyword matching (case-insensitive, substring) determines ``LayerType``:
 from __future__ import annotations
 
 import re
+from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -63,7 +66,7 @@ _LAYER_SUFFIXES = _GERBER_SUFFIXES | EXCELLON_SUFFIXES
 class LayerPair:
     """A matched, added, or removed layer."""
 
-    name: str  # display name = common stem (or bare filename)
+    name: str  # display name = common stem, plus the extension if files share the stem
     before_path: Path | None  # None -> layer was added in after/
     after_path: Path | None  # None -> layer was removed from before/
     layer_type: LayerType
@@ -81,15 +84,13 @@ def match_layers(before_dir: Path, after_dir: Path) -> list[LayerPair]:
     Returns a list of :class:`LayerPair` objects sorted by layer type order
     then alphabetically by name.
     """
-    before_files = _index_dir(before_dir)
-    after_files = _index_dir(after_dir)
+    before_files, after_files = _index_files(_layer_files(before_dir), _layer_files(after_dir))
 
     pairs: list[LayerPair] = []
 
-    all_stems = sorted(set(before_files) | set(after_files))
-    for stem in all_stems:
-        b_path = before_files.get(stem)
-        a_path = after_files.get(stem)
+    for key in sorted(set(before_files) | set(after_files)):
+        b_path = before_files.get(key)
+        a_path = after_files.get(key)
 
         if b_path is not None and a_path is not None:
             status = LayerStatus.Matched
@@ -100,11 +101,12 @@ def match_layers(before_dir: Path, after_dir: Path) -> list[LayerPair]:
 
         # Determine layer type from whichever path is available.
         sample_path = b_path if b_path is not None else a_path
-        ltype = _classify(stem, sample_path)  # type: ignore[arg-type]
+        assert sample_path is not None  # key came from one of the two
+        ltype = classify_layer(sample_path)
 
         pairs.append(
             LayerPair(
-                name=stem,
+                name=key[1],
                 before_path=b_path,
                 after_path=a_path,
                 layer_type=ltype,
@@ -114,6 +116,16 @@ def match_layers(before_dir: Path, after_dir: Path) -> list[LayerPair]:
 
     pairs.sort(key=lambda p: (_LAYER_TYPE_ORDER.get(p.layer_type, 99), p.name))
     return pairs
+
+
+def select_layers(pairs: list[LayerPair], layers: Sequence[str]) -> list[LayerPair]:
+    """Keep the pairs named in *layers*, by display name or by file stem."""
+    return [
+        p
+        for p in pairs
+        if p.name in layers
+        or any(f is not None and f.stem in layers for f in (p.before_path, p.after_path))
+    ]
 
 
 def classify_layer(path: Path) -> LayerType:
@@ -126,15 +138,30 @@ def classify_layer(path: Path) -> LayerType:
 # ---------------------------------------------------------------------------
 
 
-def _index_dir(directory: Path) -> dict[str, Path]:
-    """Return a mapping of stem -> Path for all layer files in *directory*."""
-    result: dict[str, Path] = {}
+def _layer_files(directory: Path) -> list[Path]:
+    """All layer files in *directory*."""
     if not directory.is_dir():
-        return result
-    for p in directory.iterdir():
-        if p.suffix.lower() in _LAYER_SUFFIXES:
-            result[p.stem] = p
-    return result
+        return []
+    return [p for p in directory.iterdir() if p.suffix.lower() in _LAYER_SUFFIXES]
+
+
+def _index_files(*sides: list[Path]) -> list[dict[tuple[int, str], Path]]:
+    """Key each side's files so that no file displaces another.
+
+    A key is the least specific of stem, stem with lower-cased extension, and
+    full name that is unique within every side. Its first element says which.
+    """
+
+    def forms(p: Path) -> tuple[str, str, str]:
+        return (p.stem, p.stem + p.suffix.lower(), p.name)
+
+    counts = [Counter((i, f) for p in side for i, f in enumerate(forms(p))) for side in sides]
+
+    def key(p: Path) -> tuple[int, str]:
+        keys = list(enumerate(forms(p)))
+        return next((k for k in keys if all(c[k] <= 1 for c in counts)), keys[-1])
+
+    return [{key(p): p for p in side} for side in sides]
 
 
 def _classify(stem: str, path: Path) -> LayerType:

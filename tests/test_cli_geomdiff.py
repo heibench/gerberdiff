@@ -257,3 +257,41 @@ def test_slot_with_undefined_tool_is_indeterminate(tmp_path: Path) -> None:
     result = _run("geomdiff", str(tmp_path / "a"), str(tmp_path / "b"))
     assert result.exit_code == 2, result.output
     assert "macro" not in result.output
+
+
+# ---------------------------------------------------------------------------
+# Macro bodies (#38) and files that share a stem (#39)
+# ---------------------------------------------------------------------------
+
+
+def _macro_board(directory: Path, body: str) -> None:
+    directory.mkdir()
+    src = _HEADER + f"%AMPAD*\n{body}*%\n%ADD10PAD*%\nD10*\nX1000000Y0D03*\n" + _FOOTER
+    (directory / "board-F.Cu.gbr").write_text(src)
+
+
+@pytest.mark.parametrize(
+    ("after_body", "expected"),
+    [("1,1,0.2,0,0", 1), ("1,1,0.1,0,0", 0), ("0 a comment*\n1,1,0.1,0,0", 0)],
+)
+def test_macro_body_change_is_a_change(tmp_path: Path, after_body: str, expected: int) -> None:
+    _macro_board(tmp_path / "a", "1,1,0.1,0,0")
+    _macro_board(tmp_path / "b", after_body)
+    result = _run("geomdiff", str(tmp_path / "a"), str(tmp_path / "b"), "--fail-on-diff")
+    assert result.exit_code == expected, result.output
+
+
+@pytest.mark.parametrize("changed", ["board.gtl", "board.gbl", "board.gts"])
+@pytest.mark.parametrize("selected", [(), ("--layer", "board"), ("--layer", "{changed}")])
+def test_change_in_any_file_sharing_a_stem(
+    tmp_path: Path, changed: str, selected: tuple[str, ...]
+) -> None:
+    for side in ("a", "b"):
+        (tmp_path / side).mkdir()
+        for name in ("board.gtl", "board.gbl", "board.gts"):
+            x = 2 if side == "b" and name == changed else 1
+            src = f"{_HEADER}%ADD10C,0.1*%\nD10*\nX{x}000000Y0D03*\n{_FOOTER}"
+            (tmp_path / side / name).write_text(src)
+    args = [a.format(changed=changed) for a in selected]
+    result = _run("geomdiff", str(tmp_path / "a"), str(tmp_path / "b"), "--fail-on-diff", *args)
+    assert result.exit_code == 1, result.output

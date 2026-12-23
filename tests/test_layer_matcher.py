@@ -240,3 +240,45 @@ def test_classify_incu_no_false_positive_incoming() -> None:
     """'incoming.Cu' contains 'in'+'cu' but no inner-layer pattern -- must not be InCu."""
     result = classify_layer(Path("incoming.Cu.gbr"))
     assert result != LayerType.InCu, f"'incoming.Cu' should not be InCu, got {result}"
+
+
+# ---------------------------------------------------------------------------
+# Files that share a stem and differ only by extension (#39)
+# ---------------------------------------------------------------------------
+
+
+def _names(tmp_path: Path, before: list[str], after: list[str]) -> list[tuple[str, LayerStatus]]:
+    for side, names in (("a", before), ("b", after)):
+        (tmp_path / side).mkdir()
+        for name in names:
+            (tmp_path / side / name).write_text("")
+    return sorted((p.name, p.status) for p in match_layers(tmp_path / "a", tmp_path / "b"))
+
+
+def test_shared_stem_keeps_every_file(tmp_path: Path) -> None:
+    files = ["board.gtl", "board.gbl", "board.gts"]
+    assert _names(tmp_path, files, files) == [
+        ("board.gbl", LayerStatus.Matched),
+        ("board.gtl", LayerStatus.Matched),
+        ("board.gts", LayerStatus.Matched),
+    ]
+
+
+def test_stem_shared_on_one_side_only(tmp_path: Path) -> None:
+    assert _names(tmp_path, ["board.gtl"], ["board.gtl", "board.gbl"]) == [
+        ("board.gbl", LayerStatus.Added),
+        ("board.gtl", LayerStatus.Matched),
+    ]
+
+
+def test_shared_stem_ignores_extension_case(tmp_path: Path) -> None:
+    assert _names(tmp_path, ["board.GTL", "board.GBL"], ["board.gtl", "board.gbl"]) == [
+        ("board.gbl", LayerStatus.Matched),
+        ("board.gtl", LayerStatus.Matched),
+    ]
+
+
+def test_unique_stem_still_pairs_across_extensions(tmp_path: Path) -> None:
+    assert _names(tmp_path, ["board-F.Cu.gbr"], ["board-F.Cu.ger"]) == [
+        ("board-F.Cu", LayerStatus.Matched)
+    ]
