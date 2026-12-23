@@ -217,7 +217,8 @@ Siblings, deliberately non-overlapping:
 - `partspec` -- verifies CAD-as-code mechanical parts. Its
   `{identical: 0, different: 1, indeterminate: 2}` comparison verbs are where
   this repo's outcome vocabulary comes from.
-- `slicelab` and `prusaslicer-py` -- slicer drivers. `orlab` -- OpenRocket.
+- `slicelab` -- slicer driver. `prusaslicer-py` -- the same for PrusaSlicer alone,
+  archived December 2026. `orlab` -- OpenRocket.
 
 Outside the org and out of scope here: design review belongs to
 [`aklofas/kicad-happy`](https://github.com/aklofas/kicad-happy), authoring to
